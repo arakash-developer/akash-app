@@ -137,8 +137,61 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ setup screen
 
-    /** Ask for the PC link (the one the PC launcher prints / the tray "Copy phone link"). */
+    /** Sign in with Google: the phone then finds, on the same Wi-Fi, the PC signed in with that same account. */
     private void showSetup(String error) {
+        web = null;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(24), dp(24), dp(24), dp(24));
+        box.setBackgroundColor(Color.parseColor("#121212"));
+
+        TextView title = new TextView(this);
+        title.setText("Akash");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(30);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText((error != null ? error + "\n\n" : "") +
+                "Sign in with Google.\nThen open Akash on your PC and sign in with the same account — your phone connects automatically.");
+        hint.setTextColor(Color.parseColor("#ADB1B6"));
+        hint.setTextSize(15);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(0, dp(12), 0, dp(24));
+        box.addView(hint);
+
+        Button google = new Button(this);
+        google.setText("Sign in with Google");
+        google.setBackgroundColor(Color.parseColor("#F46721"));
+        google.setTextColor(Color.WHITE);
+        google.setOnClickListener(v -> startGoogleSignIn());
+        box.addView(google, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView advanced = new TextView(this);
+        advanced.setText("Paste a PC link manually");
+        advanced.setTextColor(Color.parseColor("#7F8286"));
+        advanced.setTextSize(14);
+        advanced.setGravity(Gravity.CENTER);
+        advanced.setPadding(0, dp(20), 0, 0);
+        advanced.setOnClickListener(v -> showManualPaste(null));
+        box.addView(advanced);
+
+        TextView ver = new TextView(this);
+        ver.setText("Version " + versionName());
+        ver.setTextColor(Color.parseColor("#545556"));
+        ver.setGravity(Gravity.CENTER);
+        ver.setPadding(0, dp(24), 0, 0);
+        ver.setOnClickListener(v -> checkForUpdate(true));
+        box.addView(ver);
+
+        setContentView(box);
+    }
+
+    /** Fallback for when the two devices can't reach each other over LAN broadcast (VPN, isolated Wi-Fi, etc). */
+    private void showManualPaste(String error) {
         web = null;
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -198,15 +251,96 @@ public class MainActivity extends Activity {
         lp.topMargin = dp(12);
         box.addView(save, lp);
 
-        TextView ver = new TextView(this);
-        ver.setText("Version " + versionName());
-        ver.setTextColor(Color.parseColor("#545556"));
-        ver.setGravity(Gravity.CENTER);
-        ver.setPadding(0, dp(24), 0, 0);
-        ver.setOnClickListener(v -> checkForUpdate(true));
-        box.addView(ver);
+        TextView back = new TextView(this);
+        back.setText("Back");
+        back.setTextColor(Color.parseColor("#7F8286"));
+        back.setTextSize(14);
+        back.setGravity(Gravity.CENTER);
+        back.setPadding(0, dp(20), 0, 0);
+        back.setOnClickListener(v -> showSetup(null));
+        box.addView(back);
 
         setContentView(box);
+    }
+
+    private void showDiscovering(String email) {
+        web = null;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(24), dp(24), dp(24), dp(24));
+        box.setBackgroundColor(Color.parseColor("#121212"));
+
+        TextView t = new TextView(this);
+        t.setText("Looking for your PC...\n\nSigned in as " + email + ".\nOpen Akash on your PC and sign in with the same account.");
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(17);
+        t.setGravity(Gravity.CENTER);
+        box.addView(t);
+
+        setContentView(box);
+
+        new Thread(() -> {
+            String link = discoverPc(email);
+            ui.post(() -> {
+                if (link != null) {
+                    prefs.edit().putString("pc_link", link).putString("google_email", email).apply();
+                    showWeb(link);
+                } else {
+                    showSetup("Couldn't find your PC on this Wi-Fi.\nMake sure Akash is open on the PC and signed in with " + email + ".");
+                }
+            });
+        }).start();
+    }
+
+    // ------------------------------------------------------------------ Google sign-in & LAN discovery
+
+    private void startGoogleSignIn() {
+        GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestEmail()
+                .build();
+        googleClient = GoogleSignIn.getClient(this, gso);
+        startActivityForResult(googleClient.getSignInIntent(), RC_GOOGLE_SIGN_IN);
+    }
+
+    /** Broadcasts a discovery packet on the LAN; only the PC signed in with the same email answers. */
+    private String discoverPc(String email) {
+        try (DatagramSocket socket = new DatagramSocket()) {
+            socket.setBroadcast(true);
+            socket.setSoTimeout(DISCOVERY_TIMEOUT_MS);
+            byte[] out = ("{\"type\":\"akash-discover\",\"email\":\"" + email.replace("\"", "") + "\"}")
+                    .getBytes(StandardCharsets.UTF_8);
+            for (InetAddress addr : broadcastAddresses()) {
+                try { socket.send(new DatagramPacket(out, out.length, addr, DISCOVERY_PORT)); } catch (Exception ignored) { }
+            }
+            long deadline = System.currentTimeMillis() + DISCOVERY_TIMEOUT_MS;
+            byte[] buf = new byte[1024];
+            while (System.currentTimeMillis() < deadline) {
+                DatagramPacket resp = new DatagramPacket(buf, buf.length);
+                try { socket.receive(resp); } catch (SocketTimeoutException e) { break; }
+                try {
+                    JSONObject o = new JSONObject(new String(resp.getData(), 0, resp.getLength(), StandardCharsets.UTF_8));
+                    if ("akash-here".equals(o.optString("type"))) return o.optString("link", null);
+                } catch (Exception ignored) { }
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    private List<InetAddress> broadcastAddresses() {
+        List<InetAddress> list = new ArrayList<>();
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            DhcpInfo dhcp = wm != null ? wm.getDhcpInfo() : null;
+            if (dhcp != null && dhcp.ipAddress != 0) {
+                int broadcast = (dhcp.ipAddress & dhcp.netmask) | ~dhcp.netmask;
+                byte[] q = new byte[4];
+                for (int k = 0; k < 4; k++) q[k] = (byte) ((broadcast >> (k * 8)) & 0xFF);
+                list.add(InetAddress.getByAddress(q));
+            }
+        } catch (Exception ignored) { }
+        try { list.add(InetAddress.getByName("255.255.255.255")); } catch (Exception ignored) { }
+        return list;
     }
 
     // ------------------------------------------------------------------ the phone page
@@ -308,6 +442,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == RC_GOOGLE_SIGN_IN) {
+            Task<GoogleSignInAccount> task = GoogleSignIn.getSignedInAccountFromIntent(data);
+            try {
+                GoogleSignInAccount acct = task.getResult(ApiException.class);
+                showDiscovering(acct.getEmail());
+            } catch (ApiException e) {
+                showSetup("Google sign-in failed. Try again.");
+            }
+            return;
+        }
         if (req != PICK_FILES || fileCallback == null) return;
         Uri[] result = null;
         if (res == RESULT_OK && data != null) {
