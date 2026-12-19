@@ -13,9 +13,7 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.net.DhcpInfo;
 import android.net.Uri;
-import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -23,7 +21,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
-import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -37,7 +34,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -56,17 +52,12 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
-import java.net.InetAddress;
-import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -81,8 +72,7 @@ public class MainActivity extends Activity {
     private static final Pattern APK_NAME = Pattern.compile("^Akash-(\\d+)\\.(\\d+)\\.(\\d+)\\.apk$");
     private static final int PICK_FILES = 1;
     private static final int RC_GOOGLE_SIGN_IN = 2001;
-    private static final int DISCOVERY_PORT = 58123;
-    private static final int DISCOVERY_TIMEOUT_MS = 5000;
+    private static final String CONNECT_API = "https://akashsoft.vercel.app/api/connect";
 
     private SharedPreferences prefs;
     private WebView web;
@@ -211,7 +201,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    // ------------------------------------------------------------------ Google sign-in & LAN discovery
+    // ------------------------------------------------------------------ Google sign-in & pairing
 
     private void startGoogleSignIn() {
         GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
@@ -221,44 +211,31 @@ public class MainActivity extends Activity {
         startActivityForResult(googleClient.getSignInIntent(), RC_GOOGLE_SIGN_IN);
     }
 
-    /** Broadcasts a discovery packet on the LAN; only the PC signed in with the same email answers. */
+    /**
+     * Asks the pairing relay (akash website) for the PC link registered under this email.
+     * The PC pushes its current link there every ~60s while someone is signed in on it, so
+     * this is retried for a bit in case the PC just started and hasn't pushed yet.
+     */
     private String discoverPc(String email) {
-        try (DatagramSocket socket = new DatagramSocket()) {
-            socket.setBroadcast(true);
-            socket.setSoTimeout(DISCOVERY_TIMEOUT_MS);
-            byte[] out = ("{\"type\":\"akash-discover\",\"email\":\"" + email.replace("\"", "") + "\"}")
-                    .getBytes(StandardCharsets.UTF_8);
-            for (InetAddress addr : broadcastAddresses()) {
-                try { socket.send(new DatagramPacket(out, out.length, addr, DISCOVERY_PORT)); } catch (Exception ignored) { }
-            }
-            long deadline = System.currentTimeMillis() + DISCOVERY_TIMEOUT_MS;
-            byte[] buf = new byte[1024];
-            while (System.currentTimeMillis() < deadline) {
-                DatagramPacket resp = new DatagramPacket(buf, buf.length);
-                try { socket.receive(resp); } catch (SocketTimeoutException e) { break; }
-                try {
-                    JSONObject o = new JSONObject(new String(resp.getData(), 0, resp.getLength(), StandardCharsets.UTF_8));
-                    if ("akash-here".equals(o.optString("type"))) return o.optString("link", null);
-                } catch (Exception ignored) { }
-            }
-        } catch (Exception ignored) { }
-        return null;
-    }
-
-    private List<InetAddress> broadcastAddresses() {
-        List<InetAddress> list = new ArrayList<>();
         try {
-            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-            DhcpInfo dhcp = wm != null ? wm.getDhcpInfo() : null;
-            if (dhcp != null && dhcp.ipAddress != 0) {
-                int broadcast = (dhcp.ipAddress & dhcp.netmask) | ~dhcp.netmask;
-                byte[] q = new byte[4];
-                for (int k = 0; k < 4; k++) q[k] = (byte) ((broadcast >> (k * 8)) & 0xFF);
-                list.add(InetAddress.getByAddress(q));
+            for (int attempt = 0; attempt < 10; attempt++) {
+                try {
+                    URL u = new URL(CONNECT_API + "?email=" + URLEncoder.encode(email, "UTF-8"));
+                    HttpURLConnection c = (HttpURLConnection) u.openConnection();
+                    c.setConnectTimeout(6000);
+                    c.setReadTimeout(6000);
+                    StringBuilder sb = new StringBuilder();
+                    try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = r.readLine()) != null) sb.append(line);
+                    }
+                    String link = new JSONObject(sb.toString()).optString("link", null);
+                    if (link != null && !"null".equals(link)) return link;
+                } catch (Exception ignored) { }
+                Thread.sleep(3000);
             }
-        } catch (Exception ignored) { }
-        try { list.add(InetAddress.getByName("255.255.255.255")); } catch (Exception ignored) { }
-        return list;
+        } catch (InterruptedException ignored) { }
+        return null;
     }
 
     // ------------------------------------------------------------------ the phone page
