@@ -170,15 +170,6 @@ public class MainActivity extends Activity {
         google.setOnClickListener(v -> startGoogleSignIn());
         box.addView(google, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView advanced = new TextView(this);
-        advanced.setText("Paste a PC link manually");
-        advanced.setTextColor(Color.parseColor("#7F8286"));
-        advanced.setTextSize(14);
-        advanced.setGravity(Gravity.CENTER);
-        advanced.setPadding(0, dp(20), 0, 0);
-        advanced.setOnClickListener(v -> showManualPaste(null));
-        box.addView(advanced);
-
         TextView ver = new TextView(this);
         ver.setText("Version " + versionName());
         ver.setTextColor(Color.parseColor("#545556"));
@@ -186,79 +177,6 @@ public class MainActivity extends Activity {
         ver.setPadding(0, dp(24), 0, 0);
         ver.setOnClickListener(v -> checkForUpdate(true));
         box.addView(ver);
-
-        setContentView(box);
-    }
-
-    /** Fallback for when the two devices can't reach each other over LAN broadcast (VPN, isolated Wi-Fi, etc). */
-    private void showManualPaste(String error) {
-        web = null;
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        box.setPadding(dp(24), dp(24), dp(24), dp(24));
-        box.setBackgroundColor(Color.parseColor("#121212"));
-
-        TextView title = new TextView(this);
-        title.setText("Akash");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(30);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setGravity(Gravity.CENTER);
-        box.addView(title);
-
-        TextView hint = new TextView(this);
-        hint.setText((error != null ? error + "\n\n" : "") +
-                "Paste your PC link.\nOn the PC: right-click the Akash tray icon → Copy phone link.\nIt looks like http://192.168.1.103:8765/?key=...");
-        hint.setTextColor(Color.parseColor("#ADB1B6"));
-        hint.setTextSize(15);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(0, dp(12), 0, dp(20));
-        box.addView(hint);
-
-        EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
-        input.setSingleLine(true);
-        input.setTextColor(Color.WHITE);
-        input.setHintTextColor(Color.parseColor("#7F8286"));
-        input.setHint("http://192.168.1.103:8765/?key=...");
-        input.setText(prefs.getString("pc_link", ""));
-        box.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        Button paste = new Button(this);
-        paste.setText("Paste from clipboard");
-        paste.setOnClickListener(v -> {
-            String c = readClipboard();
-            if (c != null) input.setText(c.trim());
-        });
-        box.addView(paste);
-
-        Button save = new Button(this);
-        save.setText("Connect");
-        save.setBackgroundColor(Color.parseColor("#F46721"));
-        save.setTextColor(Color.WHITE);
-        save.setOnClickListener(v -> {
-            String link = input.getText().toString().trim();
-            Uri u = Uri.parse(link);
-            if (!"http".equals(u.getScheme()) && !"https".equals(u.getScheme()) || u.getQueryParameter("key") == null) {
-                Toast.makeText(this, "That is not a PC link (it needs http:// and ?key=)", Toast.LENGTH_LONG).show();
-                return;
-            }
-            prefs.edit().putString("pc_link", link).apply();
-            showWeb(link);
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(12);
-        box.addView(save, lp);
-
-        TextView back = new TextView(this);
-        back.setText("Back");
-        back.setTextColor(Color.parseColor("#7F8286"));
-        back.setTextSize(14);
-        back.setGravity(Gravity.CENTER);
-        back.setPadding(0, dp(20), 0, 0);
-        back.setOnClickListener(v -> showSetup(null));
-        box.addView(back);
 
         setContentView(box);
     }
