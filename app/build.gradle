@@ -16,9 +16,9 @@ android {
         applicationId 'com.akash.tv'
         minSdk 26
         targetSdk 36
-        // Raise both for every release: versionCode must always go up
-        versionCode 1
-        versionName '1.0.0'
+        // CI sets these on every release (-PappVersionCode / -PappVersionName); versionCode must always go up
+        versionCode (project.findProperty('appVersionCode') ?: '1').toInteger()
+        versionName project.findProperty('appVersionName') ?: '1.0.0'
     }
 
     signingConfigs {
