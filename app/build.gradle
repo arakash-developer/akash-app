@@ -45,12 +45,17 @@ android {
     }
 }
 
+// kotlin-stdlib-jdk7/jdk8 are legacy split artifacts some transitive deps still pull at an old
+// version; their classes are already folded into kotlin-stdlib itself since Kotlin 1.8, and this
+// app has no Kotlin source to need them, so drop them everywhere instead of chasing which
+// dependency brings them in.
+configurations.all {
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+}
+
 dependencies {
     implementation 'com.google.android.gms:play-services-auth:21.2.0'
     implementation 'androidx.core:core:1.13.1'
-    // Excludes: its old kotlin-stdlib-jdk7/jdk8 duplicate classes already in play-services' kotlin-stdlib
-    implementation('androidx.media:media:1.7.0') {
-        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
-        exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
-    }
+    implementation 'androidx.media:media:1.7.0'
 }
