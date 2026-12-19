@@ -13,7 +13,9 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.net.DhcpInfo;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -40,6 +42,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.tasks.Task;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -47,12 +56,17 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -66,6 +80,9 @@ public class MainActivity extends Activity {
     private static final String RELEASES_API = "https://api.github.com/repos/arakash-developer/akash-app-host/releases?per_page=30";
     private static final Pattern APK_NAME = Pattern.compile("^Akash-(\\d+)\\.(\\d+)\\.(\\d+)\\.apk$");
     private static final int PICK_FILES = 1;
+    private static final int RC_GOOGLE_SIGN_IN = 2001;
+    private static final int DISCOVERY_PORT = 58123;
+    private static final int DISCOVERY_TIMEOUT_MS = 5000;
 
     private SharedPreferences prefs;
     private WebView web;
@@ -73,6 +90,7 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long updateDownloadId = -1;
     private boolean pendingInstall = false;
+    private GoogleSignInClient googleClient;
 
     // ------------------------------------------------------------------ lifecycle
 
