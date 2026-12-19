@@ -1,4 +1,4 @@
-package com.akash.tv;
+package com.akash.com;
 
 import android.app.Activity;
 import android.app.AlertDialog;

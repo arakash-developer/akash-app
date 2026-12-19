@@ -9,11 +9,11 @@ def keyFile = rootProject.file('keystore/keystore.properties')
 if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
 
 android {
-    namespace 'com.akash.tv'
+    namespace 'com.akash.com'
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.akash.tv'
+        applicationId 'com.akash.com'
         minSdk 26
         targetSdk 36
         // CI sets these on every release (-PappVersionCode / -PappVersionName); versionCode must always go up
