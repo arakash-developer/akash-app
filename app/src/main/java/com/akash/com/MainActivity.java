@@ -40,6 +40,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
 import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
 import com.google.android.gms.auth.api.signin.GoogleSignInClient;
@@ -81,6 +83,7 @@ public class MainActivity extends Activity {
 
     private SharedPreferences prefs;
     private WebView web;
+    private SwipeRefreshLayout swipe;
     private ValueCallback<Uri[]> fileCallback;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long updateDownloadId = -1;
@@ -282,6 +285,7 @@ public class MainActivity extends Activity {
                         "readText:function(){return Promise.resolve(AkashNative.readClipboard()||'')}," +
                         "writeText:function(t){AkashNative.writeClipboard(String(t));return Promise.resolve()}}});" +
                         "if(typeof autoSync==='function')autoSync();}catch(e){}})()", null);
+                if (swipe != null) swipe.setRefreshing(false);
             }
 
             @Override
@@ -329,7 +333,11 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Downloading " + name, Toast.LENGTH_SHORT).show();
         });
 
-        setContentView(web);
+        swipe = new SwipeRefreshLayout(this);
+        swipe.addView(web, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        swipe.setColorSchemeColors(Color.parseColor("#F46721"));
+        swipe.setOnRefreshListener(() -> web.reload());
+        setContentView(swipe);
         web.loadUrl(link);
     }
 
