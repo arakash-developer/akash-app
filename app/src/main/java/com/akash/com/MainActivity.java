@@ -1,5 +1,6 @@
 package com.akash.com;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
@@ -10,6 +11,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -44,6 +46,9 @@ import com.google.android.gms.auth.api.signin.GoogleSignInClient;
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.tasks.Task;
+
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -90,12 +95,23 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("akash", MODE_PRIVATE);
         registerDownloadReceiver();
 
+        if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
+
         String link = prefs.getString("pc_link", null);
         if (link == null) showSetup(null);
         else showWeb(link);
 
         handleShare(getIntent());
         checkForUpdate(false);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        stopService(new Intent(this, VolumeRemoteService.class));
     }
 
     @Override
@@ -240,7 +256,14 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ the phone page
 
+    /** Claims the hardware volume buttons for the PC for as long as this service stays running. */
+    private void startVolumeService() {
+        Intent i = new Intent(this, VolumeRemoteService.class);
+        ContextCompat.startForegroundService(this, i);
+    }
+
     private void showWeb(String link) {
+        startVolumeService();
         web = new WebView(this);
         web.setBackgroundColor(Color.WHITE);
         WebSettings s = web.getSettings();
