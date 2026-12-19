@@ -1,4 +1,4 @@
-# Builds the signed Akash Android APK and publishes it on arakash-developer/akashtv-app-host.
+# Builds the signed Akash Android APK and publishes it on arakash-developer/akash-app-host.
 # Installed phone apps find it there and offer the update.
 #   1. In app/build.gradle raise versionCode (+1) and versionName (e.g. 1.0.1)
 #   2. .\release.ps1
@@ -19,6 +19,6 @@ $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
 if (-not $gh) { $gh = "$env:USERPROFILE\gh-cli\gh.exe" }
 $env:GH_TOKEN = (& $gh auth token --user arakash-developer).Trim()
 # --latest=false keeps the desktop release as "Latest" (the desktop updater reads that one)
-& $gh release create "android-v$version" $apk -R arakash-developer/akashtv-app-host `
+& $gh release create "android-v$version" $apk -R arakash-developer/akash-app-host `
   --title "Akash for Android $version" --notes "Android app $version. Install the APK, or update from inside the app." --latest=false
-Write-Host "Done: https://github.com/arakash-developer/akashtv-app-host/releases/tag/android-v$version" -ForegroundColor Green
+Write-Host "Done: https://github.com/arakash-developer/akash-app-host/releases/tag/android-v$version" -ForegroundColor Green

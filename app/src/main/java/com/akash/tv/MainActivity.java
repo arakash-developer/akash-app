@@ -63,7 +63,7 @@ import java.util.regex.Pattern;
  */
 public class MainActivity extends Activity {
 
-    private static final String RELEASES_API = "https://api.github.com/repos/arakash-developer/akashtv-app-host/releases?per_page=30";
+    private static final String RELEASES_API = "https://api.github.com/repos/arakash-developer/akash-app-host/releases?per_page=30";
     private static final Pattern APK_NAME = Pattern.compile("^Akash-(\\d+)\\.(\\d+)\\.(\\d+)\\.apk$");
     private static final int PICK_FILES = 1;
 
