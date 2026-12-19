@@ -17,8 +17,8 @@ android {
         minSdk 26
         targetSdk 36
         // CI sets these on every release (-PappVersionCode / -PappVersionName); versionCode must always go up
-        versionCode (project.findProperty('appVersionCode') ?: '1').toInteger()
-        versionName project.findProperty('appVersionName') ?: '1.0.0'
+        versionCode(project.hasProperty('appVersionCode') ? project.property('appVersionCode').toInteger() : 1)
+        versionName(project.hasProperty('appVersionName') ? project.property('appVersionName') : '1.0.0')
     }
 
     signingConfigs {
